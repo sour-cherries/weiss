@@ -30,12 +30,12 @@ private:
     };
 
     struct Token {
-        TokenType type;
+        TokenType type = TokenType::Word;
         std::string text;
     };
 
     struct Operand {
-        bool valid;
+        bool valid = false;
         std::vector<int> docs;
     };
 
