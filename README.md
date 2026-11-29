@@ -15,11 +15,11 @@ __        __ _____ ___ ____  ____
                           \
 ```
 
-Weiss e un motor de căutare în documente text, scris în C++ pentru cursul de OOP. Îi dai un folder cu fișiere, le indexează, iar tu cauți cuvinte, fraze sau combinații cu `and` / `or` / `not`. Greșelile de scriere se corectează automat, iar rezultatele sunt ordonate după relevanță.
+Weiss e un motor de căutare în documente text, scris în C++ pentru cursul de OOP. Îi dai un folder cu fișiere, le indexează, iar tu cauți cuvinte, fraze sau combinații cu `and` / `or` / `not` și paranteze. Greșelile de scriere se corectează automat, iar rezultatele sunt ordonate după relevanță.
 
 Structura proiectului e din template (de asta are CMake, AGENTS.md, GitHub Actions și licența AGPL).
 
-Încă nu are interfață în terminal, doar linie de comandă. Indexul se face de la zero la fiecare pornire, iar `and` / `or` / `not` nu merg cu paranteze.
+Încă nu are interfață în terminal, doar linie de comandă, iar indexul se face de la zero la fiecare pornire.
 
 ## Build și rulare
 
@@ -38,8 +38,11 @@ Fără `< tastatura.txt` poți scrie căutările tu. Pentru teste: `ctest --test
 ```
 cauta> algorithm and data
 cauta> data not java
+cauta> (algorithm or java) and not data
 cauta> algoritm            <- greseala, se corecteaza singur
 ```
+
+`and` și `not` se aplică înaintea lui `or`, ca înmulțirea înaintea adunării: `a or b and c` înseamnă `a or (b and c)`. Când cauți ceva cu operatori, programul îți arată și cum a înțeles căutarea. Două cuvinte fără nimic între ele înseamnă `or`.
 
 ## Comenzi
 
@@ -63,6 +66,7 @@ cauta> algoritm            <- greseala, se corecteaza singur
 - [Introduction to Information Retrieval](https://nlp.stanford.edu/IR-book/): indexul inversat și tf-idf
 - [Okapi BM25](https://en.wikipedia.org/wiki/Okapi_BM25): formula de scor din `Entry::getBM25`
 - [Levenshtein distance](https://en.wikipedia.org/wiki/Levenshtein_distance): corectarea greșelilor, în `src/index.cpp`
+- [Shunting yard algorithm](https://en.wikipedia.org/wiki/Shunting_yard_algorithm): cum transform căutarea cu paranteze în ordinea de calcul, în clasa `Query`
 - [learncpp.com](https://www.learncpp.com/)
 - [cppreference.com](https://en.cppreference.com/)
 - [C++ Core Guidelines](https://github.com/isocpp/CppCoreGuidelines)
@@ -73,4 +77,4 @@ cauta> algoritm            <- greseala, se corecteaza singur
 
 The project is licensed under [AGPLv3](https://github.com/sour-cherries/weiss/blob/main/LICENSE).
 
-The [template repository](https://github.com/mcmarius/oop-template) itself is licensed under [Unlicense](https://github.com/sour-cherries/weiss/blob/main/LICENSE.template)./sour-cherries/weiss/blob/main/LICENSE.template).
+The [template repository](https://github.com/mcmarius/oop-template) itself is licensed under [Unlicense](https://github.com/sour-cherries/weiss/blob/main/LICENSE.template).

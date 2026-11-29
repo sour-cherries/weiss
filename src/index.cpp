@@ -5,6 +5,7 @@
 #include "exceptions.h"
 
 #include <algorithm>
+#include <iterator>
 
 InvIndex::InvIndex(const Tokenizer& tok)
     : tokenizer(tok) {
@@ -252,61 +253,13 @@ std::vector<int> InvIndex::searchNOT(const std::string& includeTerm, const std::
     return result;
 }
 
+Query InvIndex::parseQuery(const std::string& expr) const {
+    return Query(expr, tokenizer);
+}
+
 std::vector<int> InvIndex::searchQuery(const std::string& expr, int maxDist,
                                        std::vector<std::string>& termsUsed) const {
-    auto tokens = tokenizer.tokenize(expr);
-    std::vector<int> result;
-    std::string op = "or";
-    bool firstWord = true;
-
-    for (const auto& pair : tokens) {
-        const std::string& word = pair.first;
-        if (word == "and" || word == "or" || word == "not") {
-            op = word;
-            continue;
-        }
-
-        std::string used;
-        std::vector<int> currentDocs = smartSearch(word, maxDist, used);
-        if (used.empty()) {
-            continue;
-        }
-        termsUsed.push_back(used);
-
-        if (firstWord) {
-            if (op == "not") {
-                throw CommandError("cautarea nu poate incepe cu not");
-            }
-            result = currentDocs;
-            firstWord = false;
-        } else if (op == "and") {
-            std::vector<int> temp;
-            for (int id : result) {
-                if (std::find(currentDocs.begin(), currentDocs.end(), id) != currentDocs.end()) {
-                    temp.push_back(id);
-                }
-            }
-            result = temp;
-        } else if (op == "not") {
-            std::vector<int> temp;
-            for (int id : result) {
-                if (std::find(currentDocs.begin(), currentDocs.end(), id) == currentDocs.end()) {
-                    temp.push_back(id);
-                }
-            }
-            result = temp;
-        } else {
-            for (int id : currentDocs) {
-                if (std::find(result.begin(), result.end(), id) == result.end()) {
-                    result.push_back(id);
-                }
-            }
-        }
-        op = "or";
-    }
-
-    std::sort(result.begin(), result.end());
-    return result;
+    return parseQuery(expr).evaluate(*this, maxDist, termsUsed);
 }
 
 std::vector<int> InvIndex::searchPhrase(const std::string& firstWord, const std::string& secondWord,
@@ -502,5 +455,206 @@ std::ostream& operator<<(std::ostream& os, const InvIndex& idx) {
         }
         os << "\n";
     }
+    return os;
+}
+
+
+Query::Query(const std::string& expr, const Tokenizer& tok) {
+    buildPostfix(normalizeOperators(splitTokens(expr, tok)));
+}
+
+std::vector<Query::Token> Query::splitTokens(const std::string& expr, const Tokenizer& tok) {
+    std::vector<Token> tokens;
+    std::string segment;
+
+    for (std::size_t i = 0; i <= expr.size(); ++i) {
+        const bool end = (i == expr.size());
+        if (!end && expr[i] != '(' && expr[i] != ')') {
+            segment.push_back(expr[i]);
+            continue;
+        }
+
+        for (const auto& word : tok.tokenize(segment)) {
+            if (word.first == "and") {
+                tokens.push_back({TokenType::And, word.first});
+            } else if (word.first == "or") {
+                tokens.push_back({TokenType::Or, word.first});
+            } else if (word.first == "not") {
+                tokens.push_back({TokenType::Not, word.first});
+            } else {
+                tokens.push_back({TokenType::Word, word.first});
+            }
+        }
+        segment.clear();
+
+        if (!end) {
+            const TokenType type = (expr[i] == '(') ? TokenType::Open : TokenType::Close;
+            tokens.push_back({type, std::string(1, expr[i])});
+        }
+    }
+    return tokens;
+}
+
+std::vector<Query::Token> Query::normalizeOperators(const std::vector<Token>& tokens) {
+    std::vector<Token> result;
+    for (const auto& token : tokens) {
+        if (token.type == TokenType::Not && !result.empty() && result.back().type == TokenType::And) {
+            result.pop_back();
+        }
+
+        const bool startsOperand = token.type == TokenType::Word || token.type == TokenType::Open;
+        const bool afterOperand = !result.empty()
+                                  && (result.back().type == TokenType::Word || result.back().type == TokenType::Close);
+        if (startsOperand && afterOperand) {
+            result.push_back({TokenType::Or, "or"});
+        }
+        result.push_back(token);
+    }
+    return result;
+}
+
+bool Query::isOperator(TokenType type) {
+    return type == TokenType::And || type == TokenType::Or || type == TokenType::Not;
+}
+
+int Query::priority(TokenType type) {
+    if (type == TokenType::Or) {
+        return PRIORITY_OR;
+    }
+    return PRIORITY_AND;
+}
+
+void Query::buildPostfix(const std::vector<Token>& tokens) {
+    std::vector<Token> operators;
+    bool expectOperand = true;
+
+    for (const auto& token : tokens) {
+        if (token.type == TokenType::Word) {
+            postfix.push_back(token);
+            expectOperand = false;
+        } else if (token.type == TokenType::Open) {
+            operators.push_back(token);
+        } else if (token.type == TokenType::Close) {
+            if (expectOperand) {
+                throw CommandError("lipseste un cuvant inainte de ')'");
+            }
+            while (!operators.empty() && operators.back().type != TokenType::Open) {
+                postfix.push_back(operators.back());
+                operators.pop_back();
+            }
+            if (operators.empty()) {
+                throw CommandError("paranteza ')' nu are pereche");
+            }
+            operators.pop_back();
+        } else {
+            if (expectOperand) {
+                throw CommandError("lipseste un cuvant inainte de '" + token.text + "'");
+            }
+            while (!operators.empty() && isOperator(operators.back().type)
+                   && priority(operators.back().type) >= priority(token.type)) {
+                postfix.push_back(operators.back());
+                operators.pop_back();
+            }
+            operators.push_back(token);
+            expectOperand = true;
+        }
+    }
+
+    if (expectOperand && !tokens.empty()) {
+        throw CommandError("cautarea se termina brusc dupa '" + tokens.back().text + "'");
+    }
+    while (!operators.empty()) {
+        if (operators.back().type == TokenType::Open) {
+            throw CommandError("lipseste o paranteza ')'");
+        }
+        postfix.push_back(operators.back());
+        operators.pop_back();
+    }
+}
+
+Query::Operand Query::combine(const Operand& left, TokenType op, const Operand& right) {
+    if (!right.valid) {
+        return left;
+    }
+    if (!left.valid) {
+        return op == TokenType::Not ? left : right;
+    }
+
+    Operand result{true, {}};
+    if (op == TokenType::And) {
+        std::set_intersection(left.docs.begin(), left.docs.end(), right.docs.begin(), right.docs.end(),
+                              std::back_inserter(result.docs));
+    } else if (op == TokenType::Not) {
+        std::set_difference(left.docs.begin(), left.docs.end(), right.docs.begin(), right.docs.end(),
+                            std::back_inserter(result.docs));
+    } else {
+        std::set_union(left.docs.begin(), left.docs.end(), right.docs.begin(), right.docs.end(),
+                       std::back_inserter(result.docs));
+    }
+    return result;
+}
+
+bool Query::hasOperators() const {
+    return postfix.size() > 1;
+}
+
+std::vector<int> Query::evaluate(const InvIndex& idx, int maxDist, std::vector<std::string>& termsUsed) const {
+    std::vector<Operand> stack;
+
+    for (const auto& token : postfix) {
+        if (token.type == TokenType::Word) {
+            std::string used;
+            Operand operand{false, idx.smartSearch(token.text, maxDist, used)};
+            if (!used.empty()) {
+                operand.valid = true;
+                termsUsed.push_back(used);
+            }
+            stack.push_back(operand);
+        } else {
+            const Operand right = stack.back();
+            stack.pop_back();
+            const Operand left = stack.back();
+            stack.pop_back();
+            stack.push_back(combine(left, token.type, right));
+        }
+    }
+
+    if (stack.empty() || !stack.back().valid) {
+        return {};
+    }
+    return stack.back().docs;
+}
+
+std::string Query::describe() const {
+    std::vector<std::string> parts;
+    for (const auto& token : postfix) {
+        if (token.type == TokenType::Word) {
+            parts.push_back(token.text);
+        } else {
+            const std::string right = parts.back();
+            parts.pop_back();
+            const std::string left = parts.back();
+            parts.pop_back();
+            std::string group = "(";
+            group += left;
+            group += " " + token.text + " ";
+            group += right;
+            group += ")";
+            parts.push_back(group);
+        }
+    }
+
+    if (parts.empty()) {
+        return "";
+    }
+    std::string result = parts.back();
+    if (postfix.back().type != TokenType::Word) {
+        result = result.substr(1, result.size() - 2);
+    }
+    return result;
+}
+
+std::ostream& operator<<(std::ostream& os, const Query& query) {
+    os << query.describe();
     return os;
 }

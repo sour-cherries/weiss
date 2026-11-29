@@ -22,6 +22,7 @@
 #include "scorer.h"
 #include <memory>
 
+
 namespace fs = std::filesystem;
 
 struct Setari {
@@ -153,7 +154,8 @@ void afiseazaScorere(const std::vector<std::unique_ptr<Scorer>>& scorere) {
 
 void afiseazaAjutor() {
     std::cout << "\nScrie orice cuvant sau mai multe pentru a cauta (greselile se corecteaza automat).\n"
-              << "Poti folosi and / or / not:  algorithm and data   |   data not java\n\n"
+              << "Poti folosi and / or / not si paranteze:  (algorithm or java) and not data\n"
+              << "and si not se aplica inaintea lui or:  a or b and c  inseamna  a or (b and c)\n\n"
               << "Comenzi:\n"
               << "  :help                  acest mesaj\n"
               << "  :stats                 statistici despre index si documente\n"
@@ -295,8 +297,13 @@ void afiseazaRezultat(const InvIndex& idx, const Tokenizer& tok, const std::stri
 
 void cautaSiAfiseaza(const InvIndex& idx, const Tokenizer& tok, const std::string& delimitatori,
                      const std::string& interogare, const Setari& s, const Ranker& ranker) {
+    const Query query = idx.parseQuery(interogare);
+    if (query.hasOperators()) {
+        std::cout << "Interpretare: " << query << "\n";
+    }
+
     std::vector<std::string> folosite;
-    std::vector<int> gasite = idx.searchQuery(interogare, s.maxTypo, folosite);
+    std::vector<int> gasite = query.evaluate(idx, s.maxTypo, folosite);
 
     if (folosite.empty()) {
         std::cout << "Niciun termen valid in interogare (poate sunt doar stop words).\n";
@@ -361,6 +368,7 @@ void afiseazaStatistici(const InvIndex& idx, const Setari& s) {
 
 void ruleazaDemo(const InvIndex& idx, const Tokenizer& tok, const Setari& s,
                  const std::vector<std::unique_ptr<Scorer>>& scorere, const Ranker& ranker) {
+    // avem nevoie de doi termeni ca sa comparam doua Entry-uri intre ele
     const std::size_t termeniDemo = 2;
 
     const Document& primul = idx.getDocuments().front();

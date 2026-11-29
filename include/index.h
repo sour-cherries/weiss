@@ -9,10 +9,57 @@
 #include "tokenizer.h"
 #include "entry.h"
 
+#include <cstdint>
+#include <iostream>
 #include <string>
 #include <vector>
 #include <unordered_map>
 #include <utility>
+
+class InvIndex;
+
+class Query {
+private:
+    enum class TokenType : std::uint8_t {
+        Word,
+        And,
+        Or,
+        Not,
+        Open,
+        Close
+    };
+
+    struct Token {
+        TokenType type;
+        std::string text;
+    };
+
+    struct Operand {
+        bool valid;
+        std::vector<int> docs;
+    };
+
+    static constexpr int PRIORITY_OR = 1;
+    static constexpr int PRIORITY_AND = 2;
+
+    std::vector<Token> postfix;
+
+    static std::vector<Token> splitTokens(const std::string& expr, const Tokenizer& tok);
+    static std::vector<Token> normalizeOperators(const std::vector<Token>& tokens);
+    static bool isOperator(TokenType type);
+    static int priority(TokenType type);
+    static Operand combine(const Operand& left, TokenType op, const Operand& right);
+    void buildPostfix(const std::vector<Token>& tokens);
+
+public:
+    Query(const std::string& expr, const Tokenizer& tok);
+
+    bool hasOperators() const;
+    std::vector<int> evaluate(const InvIndex& idx, int maxDist, std::vector<std::string>& termsUsed) const;
+    std::string describe() const;
+
+    friend std::ostream& operator<<(std::ostream& os, const Query& query);
+};
 
 class InvIndex {
 private:
@@ -42,6 +89,7 @@ public:
     std::vector<int> searchAND(const std::vector<std::string>& terms) const;
     std::vector<int> searchOR(const std::vector<std::string>& terms) const;
     std::vector<int> searchNOT(const std::string& includeTerm, const std::string& excludeTerm) const;
+    Query parseQuery(const std::string& expr) const;
     std::vector<int> searchQuery(const std::string& expr, int maxDist, std::vector<std::string>& termsUsed) const;
 
     std::vector<int> searchPhrase(const std::string& firstWord, const std::string& secondWord, int offset) const;

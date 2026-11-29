@@ -11,6 +11,7 @@
 #include "tokenizer.h"
 #include "index.h"
 #include "ranker.h"
+#include "exceptions.h"
 
 int main() {
     Document d1(1, "Curs POO", "assets/doc1.txt", "Programare orientata pe obiecte in C++.\nLinia doi cu programare.");
@@ -121,6 +122,38 @@ int main() {
     std::vector<std::string> termsUsed;
     auto resQuery = idx.searchQuery("programare and c++", 2, termsUsed);
     assert(resQuery.size() == 1 && resQuery[0] == 1 && !termsUsed.empty());
+
+    termsUsed.clear();
+    auto resParen = idx.searchQuery("(algoritmi or obiecte) and programare", 2, termsUsed);
+    assert(resParen.size() == 1 && resParen[0] == 1 && termsUsed.size() == 3);
+
+    termsUsed.clear();
+    auto resPrio = idx.searchQuery("algoritmi or obiecte and date", 2, termsUsed);
+    assert(resPrio.size() == 1 && resPrio[0] == 2);
+
+    termsUsed.clear();
+    auto resAndNot = idx.searchQuery("c++ and not (algoritmi or date)", 2, termsUsed);
+    assert(resAndNot.size() == 1 && resAndNot[0] == 1);
+
+    assert(idx.parseQuery("algoritmi or obiecte and date").describe() == "algoritmi or (obiecte and date)");
+    assert(idx.parseQuery("(algoritmi or obiecte) date").describe() == "(algoritmi or obiecte) or date");
+    assert(idx.parseQuery("programare").describe() == "programare");
+    assert(!idx.parseQuery("programare").hasOperators());
+
+    std::ostringstream ossQuery;
+    ossQuery << idx.parseQuery("c++ not date");
+    assert(ossQuery.str() == "c++ not date");
+
+    const std::vector<std::string> badQueries = {"(programare and", "programare)", "not c++", "c++ or", "()"};
+    for (const auto& bad : badQueries) {
+        bool threw = false;
+        try {
+            idx.parseQuery(bad);
+        } catch (const CommandError&) {
+            threw = true;
+        }
+        assert(threw);
+    }
 
     auto resPhrase = idx.searchPhrase("programare", "orientata", 1);
     assert(resPhrase.size() == 1 && resPhrase[0] == 1);
