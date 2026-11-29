@@ -5,7 +5,9 @@
 #include "exceptions.h"
 
 #include <algorithm>
+#include <cctype>
 #include <iterator>
+#include <sstream>
 
 InvIndex::InvIndex(const Tokenizer& tok)
     : tokenizer(tok) {
@@ -281,6 +283,46 @@ std::vector<int> InvIndex::searchPhrase(const std::string& firstWord, const std:
     return result;
 }
 
+std::vector<int> InvIndex::searchExactPhrase(const std::vector<std::string>& words) const {
+    std::vector<int> result;
+    std::size_t first = 0;
+    while (first < words.size() && words[first].empty()) {
+        first++;
+    }
+    if (first == words.size()) {
+        return result;
+    }
+
+    const std::vector<Entry>* firstEntries = findEntries(words[first]);
+    if (firstEntries == nullptr) {
+        return result;
+    }
+
+    for (const auto& entry : *firstEntries) {
+        bool found = false;
+        for (int p : entry.getPos()) {
+            bool allMatch = true;
+            for (std::size_t k = first + 1; k < words.size() && allMatch; ++k) {
+                if (words[k].empty()) {
+                    continue;
+                }
+                const std::vector<Entry>* others = findEntries(words[k]);
+                const Entry* other = (others == nullptr) ? nullptr : findEntryInDoc(*others, entry.getDocID());
+                allMatch = other != nullptr && other->hasPos(p + static_cast<int>(k - first));
+            }
+            if (allMatch) {
+                found = true;
+                break;
+            }
+        }
+        if (found) {
+            result.push_back(entry.getDocID());
+        }
+    }
+    std::sort(result.begin(), result.end());
+    return result;
+}
+
 std::vector<int> InvIndex::searchProximity(const std::string& w1, const std::string& w2, int maxDist) const {
     std::vector<int> result;
     const std::vector<Entry>* entries1 = findEntries(w1);
@@ -466,33 +508,79 @@ Query::Query(const std::string& expr, const Tokenizer& tok) {
 std::vector<Query::Token> Query::splitTokens(const std::string& expr, const Tokenizer& tok) {
     std::vector<Token> tokens;
     std::string segment;
+    bool inQuotes = false;
 
     for (std::size_t i = 0; i <= expr.size(); ++i) {
         const bool end = (i == expr.size());
-        if (!end && expr[i] != '(' && expr[i] != ')') {
+
+        if (inQuotes) {
+            if (end) {
+                throw CommandError("lipseste ghilimeaua de inchidere");
+            }
+            if (expr[i] == '"') {
+                addPhrase(tokens, segment, tok);
+                segment.clear();
+                inQuotes = false;
+            } else {
+                segment.push_back(expr[i]);
+            }
+            continue;
+        }
+
+        if (!end && expr[i] != '(' && expr[i] != ')' && expr[i] != '"' && expr[i] != '*') {
             segment.push_back(expr[i]);
             continue;
         }
 
-        for (const auto& word : tok.tokenize(segment)) {
-            if (word.first == "and") {
-                tokens.push_back({TokenType::And, word.first});
-            } else if (word.first == "or") {
-                tokens.push_back({TokenType::Or, word.first});
-            } else if (word.first == "not") {
-                tokens.push_back({TokenType::Not, word.first});
-            } else {
-                tokens.push_back({TokenType::Word, word.first});
-            }
-        }
+        const bool glued = !segment.empty() && std::isspace(static_cast<unsigned char>(segment.back())) == 0;
+        addWords(tokens, segment, tok);
         segment.clear();
+        if (end) {
+            break;
+        }
 
-        if (!end) {
+        if (expr[i] == '*') {
+            if (!glued || tokens.empty() || tokens.back().type != TokenType::Word) {
+                throw CommandError("'*' se pune lipit la sfarsitul unui cuvant, ex: algo*");
+            }
+            tokens.back().type = TokenType::Prefix;
+        } else if (expr[i] == '"') {
+            inQuotes = true;
+        } else {
             const TokenType type = (expr[i] == '(') ? TokenType::Open : TokenType::Close;
             tokens.push_back({type, std::string(1, expr[i])});
         }
     }
     return tokens;
+}
+
+void Query::addWords(std::vector<Token>& tokens, const std::string& segment, const Tokenizer& tok) {
+    for (const auto& word : tok.tokenize(segment)) {
+        if (word.first == "and") {
+            tokens.push_back({TokenType::And, word.first});
+        } else if (word.first == "or") {
+            tokens.push_back({TokenType::Or, word.first});
+        } else if (word.first == "not") {
+            tokens.push_back({TokenType::Not, word.first});
+        } else {
+            tokens.push_back({TokenType::Word, word.first});
+        }
+    }
+}
+
+void Query::addPhrase(std::vector<Token>& tokens, const std::string& segment, const Tokenizer& tok) {
+    std::vector<std::string> words;
+    for (const auto& word : tok.tokenize(segment)) {
+        words.push_back(word.first);
+    }
+    if (words.empty()) {
+        throw CommandError("intre ghilimele trebuie sa fie cel putin un cuvant");
+    }
+    tokens.push_back({TokenType::Phrase, Tokenizer::joinTokens(words, " ")});
+}
+
+bool Query::isOperand(TokenType type) {
+    return type == TokenType::Word || type == TokenType::Phrase || type == TokenType::Prefix;
 }
 
 std::vector<Query::Token> Query::normalizeOperators(const std::vector<Token>& tokens) {
@@ -502,9 +590,9 @@ std::vector<Query::Token> Query::normalizeOperators(const std::vector<Token>& to
             result.pop_back();
         }
 
-        const bool startsOperand = token.type == TokenType::Word || token.type == TokenType::Open;
+        const bool startsOperand = isOperand(token.type) || token.type == TokenType::Open;
         const bool afterOperand = !result.empty()
-                                  && (result.back().type == TokenType::Word || result.back().type == TokenType::Close);
+                                  && (isOperand(result.back().type) || result.back().type == TokenType::Close);
         if (startsOperand && afterOperand) {
             result.push_back({TokenType::Or, "or"});
         }
@@ -529,7 +617,7 @@ void Query::buildPostfix(const std::vector<Token>& tokens) {
     bool expectOperand = true;
 
     for (const auto& token : tokens) {
-        if (token.type == TokenType::Word) {
+        if (isOperand(token.type)) {
             postfix.push_back(token);
             expectOperand = false;
         } else if (token.type == TokenType::Open) {
@@ -594,6 +682,65 @@ Query::Operand Query::combine(const Operand& left, TokenType op, const Operand& 
     return result;
 }
 
+Query::Operand Query::evaluateWord(const Token& token, const InvIndex& idx, int maxDist,
+                                   std::vector<std::string>& termsUsed) {
+    std::string used;
+    Operand operand{false, idx.smartSearch(token.text, maxDist, used)};
+    if (!used.empty()) {
+        operand.valid = true;
+        termsUsed.push_back(used);
+    }
+    return operand;
+}
+
+Query::Operand Query::evaluatePhrase(const Token& token, const InvIndex& idx, int maxDist,
+                                     std::vector<std::string>& termsUsed) {
+    std::vector<std::string> words;
+    std::istringstream iss(token.text);
+    std::string word;
+    bool anyWord = false;
+    while (iss >> word) {
+        std::string used;
+        idx.smartSearch(word, maxDist, used);
+        if (!used.empty()) {
+            anyWord = true;
+            termsUsed.push_back(used);
+        }
+        words.push_back(used);
+    }
+
+    if (!anyWord) {
+        return Operand{false, {}};
+    }
+    return Operand{true, idx.searchExactPhrase(words)};
+}
+
+Query::Operand Query::evaluatePrefix(const Token& token, const InvIndex& idx, std::vector<std::string>& termsUsed) {
+    std::vector<std::string> matches = idx.autocomplete(token.text);
+    if (matches.empty()) {
+        termsUsed.push_back(token.text);
+        return Operand{true, {}};
+    }
+
+    std::stable_sort(matches.begin(), matches.end(), [&idx](const std::string& a, const std::string& b) {
+        return idx.getTermTotalFreq(a) > idx.getTermTotalFreq(b);
+    });
+    if (matches.size() > MAX_PREFIX_TERMS) {
+        matches.resize(MAX_PREFIX_TERMS);
+    }
+
+    Operand result{true, {}};
+    for (const auto& match : matches) {
+        termsUsed.push_back(match);
+        std::vector<int> docs = idx.searchExact(match);
+        std::vector<int> merged;
+        std::set_union(result.docs.begin(), result.docs.end(), docs.begin(), docs.end(),
+                       std::back_inserter(merged));
+        result.docs = merged;
+    }
+    return result;
+}
+
 bool Query::hasOperators() const {
     return postfix.size() > 1;
 }
@@ -603,13 +750,11 @@ std::vector<int> Query::evaluate(const InvIndex& idx, int maxDist, std::vector<s
 
     for (const auto& token : postfix) {
         if (token.type == TokenType::Word) {
-            std::string used;
-            Operand operand{false, idx.smartSearch(token.text, maxDist, used)};
-            if (!used.empty()) {
-                operand.valid = true;
-                termsUsed.push_back(used);
-            }
-            stack.push_back(operand);
+            stack.push_back(evaluateWord(token, idx, maxDist, termsUsed));
+        } else if (token.type == TokenType::Phrase) {
+            stack.push_back(evaluatePhrase(token, idx, maxDist, termsUsed));
+        } else if (token.type == TokenType::Prefix) {
+            stack.push_back(evaluatePrefix(token, idx, termsUsed));
         } else {
             const Operand right = stack.back();
             stack.pop_back();
@@ -630,6 +775,10 @@ std::string Query::describe() const {
     for (const auto& token : postfix) {
         if (token.type == TokenType::Word) {
             parts.push_back(token.text);
+        } else if (token.type == TokenType::Phrase) {
+            parts.push_back("\"" + token.text + "\"");
+        } else if (token.type == TokenType::Prefix) {
+            parts.push_back(token.text + "*");
         } else {
             const std::string right = parts.back();
             parts.pop_back();
@@ -648,7 +797,7 @@ std::string Query::describe() const {
         return "";
     }
     std::string result = parts.back();
-    if (postfix.back().type != TokenType::Word) {
+    if (!isOperand(postfix.back().type)) {
         result = result.substr(1, result.size() - 2);
     }
     return result;

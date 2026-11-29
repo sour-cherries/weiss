@@ -155,7 +155,8 @@ void afiseazaScorere(const std::vector<std::unique_ptr<Scorer>>& scorere) {
 void afiseazaAjutor() {
     std::cout << "\nScrie orice cuvant sau mai multe pentru a cauta (greselile se corecteaza automat).\n"
               << "Poti folosi and / or / not si paranteze:  (algorithm or java) and not data\n"
-              << "and si not se aplica inaintea lui or:  a or b and c  inseamna  a or (b and c)\n\n"
+              << "and si not se aplica inaintea lui or:  a or b and c  inseamna  a or (b and c)\n"
+              << "\"binary search\" cauta fraza exacta, algo* cauta toate cuvintele care incep cu algo\n\n"
               << "Comenzi:\n"
               << "  :help                  acest mesaj\n"
               << "  :stats                 statistici despre index si documente\n"

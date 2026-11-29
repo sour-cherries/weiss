@@ -144,7 +144,29 @@ int main() {
     ossQuery << idx.parseQuery("c++ not date");
     assert(ossQuery.str() == "c++ not date");
 
-    const std::vector<std::string> badQueries = {"(programare and", "programare)", "not c++", "c++ or", "()"};
+    termsUsed.clear();
+    auto resPhraseQuery = idx.searchQuery("\"orientata pe obiecte\"", 2, termsUsed);
+    assert(resPhraseQuery.size() == 1 && resPhraseQuery[0] == 1 && termsUsed.size() == 2);
+    assert(idx.searchQuery("\"obiecte orientata\"", 2, termsUsed).empty());
+    assert(idx.searchQuery("\"programre orientata\"", 2, termsUsed).size() == 1);
+
+    auto resExactPhrase = idx.searchExactPhrase({"structuri", "", "date"});
+    assert(resExactPhrase.size() == 1 && resExactPhrase[0] == 2);
+    assert(idx.searchExactPhrase({"date", "structuri"}).empty());
+
+    termsUsed.clear();
+    auto resPrefix = idx.searchQuery("prog*", 2, termsUsed);
+    assert(resPrefix.size() == 1 && resPrefix[0] == 1 && termsUsed.size() == 1 && termsUsed[0] == "programare");
+    assert(idx.searchQuery("alg* or obiecte", 2, termsUsed).size() == 2);
+    assert(idx.searchQuery("stru* and c++", 2, termsUsed).size() == 1);
+    assert(idx.searchQuery("zzz*", 2, termsUsed).empty());
+
+    assert(idx.parseQuery("\"orientata pe obiecte\" or alg*").describe() == "\"orientata pe obiecte\" or alg*");
+    assert(idx.parseQuery("(\"structuri de date\" prog*) and c++").describe()
+           == "(\"structuri de date\" or prog*) and c++");
+
+    const std::vector<std::string> badQueries = {"(programare and", "programare)", "not c++", "c++ or", "()",
+                                                 "\"programare", "\"\"", "*", "prog *", "(alg)*"};
     for (const auto& bad : badQueries) {
         bool threw = false;
         try {

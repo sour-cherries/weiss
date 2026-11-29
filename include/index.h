@@ -22,6 +22,8 @@ class Query {
 private:
     enum class TokenType : std::uint8_t {
         Word,
+        Phrase,
+        Prefix,
         And,
         Or,
         Not,
@@ -41,14 +43,23 @@ private:
 
     static constexpr int PRIORITY_OR = 1;
     static constexpr int PRIORITY_AND = 2;
+    static constexpr std::size_t MAX_PREFIX_TERMS = 20;
 
     std::vector<Token> postfix;
 
     static std::vector<Token> splitTokens(const std::string& expr, const Tokenizer& tok);
+    static void addWords(std::vector<Token>& tokens, const std::string& segment, const Tokenizer& tok);
+    static void addPhrase(std::vector<Token>& tokens, const std::string& segment, const Tokenizer& tok);
+    static bool isOperand(TokenType type);
     static std::vector<Token> normalizeOperators(const std::vector<Token>& tokens);
     static bool isOperator(TokenType type);
     static int priority(TokenType type);
     static Operand combine(const Operand& left, TokenType op, const Operand& right);
+    static Operand evaluateWord(const Token& token, const InvIndex& idx, int maxDist,
+                                std::vector<std::string>& termsUsed);
+    static Operand evaluatePhrase(const Token& token, const InvIndex& idx, int maxDist,
+                                  std::vector<std::string>& termsUsed);
+    static Operand evaluatePrefix(const Token& token, const InvIndex& idx, std::vector<std::string>& termsUsed);
     void buildPostfix(const std::vector<Token>& tokens);
 
 public:
@@ -93,6 +104,7 @@ public:
     std::vector<int> searchQuery(const std::string& expr, int maxDist, std::vector<std::string>& termsUsed) const;
 
     std::vector<int> searchPhrase(const std::string& firstWord, const std::string& secondWord, int offset) const;
+    std::vector<int> searchExactPhrase(const std::vector<std::string>& words) const;
     std::vector<int> searchProximity(const std::string& w1, const std::string& w2, int maxDist) const;
 
     std::string locateTerm(int docID, const std::string& term, std::size_t radius, std::size_t maxShown) const;
