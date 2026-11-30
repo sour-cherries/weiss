@@ -5,6 +5,7 @@
 #include "exceptions.h"
 #include "ranker.h"
 #include "config.h"
+#include <cxxopts.hpp>
 
 #include <algorithm>
 #include <cctype>
@@ -506,12 +507,36 @@ std::vector<std::string> citesteStopWordsDinFisier(const std::string& cale) {
     return imparteCuvinte(buffer.str());
 }
 
+cxxopts::ParseResult citesteArgumente(int argc, char* argv[]) {
+    cxxopts::Options optiuni("oop_main", "Motor de cautare in documente text");
+    optiuni.add_options()
+        ("folder", "folder cu documente", cxxopts::value<std::string>())
+        ("stopwords", "fisier cu stop words (altfel se detecteaza singure)", cxxopts::value<std::string>())
+        ("c,config", "fisier de configurare (implicit config.json din folder)", cxxopts::value<std::string>())
+        ("s,scorer", "formula de scor de la inceput (vezi :scorers)", cxxopts::value<std::string>())
+        ("h,help", "afiseaza acest mesaj");
+    optiuni.parse_positional({"folder", "stopwords"});
+    optiuni.positional_help("<folder> [stopwords]");
+
+    try {
+        cxxopts::ParseResult argumente = optiuni.parse(argc, argv);
+        if (argumente.count("help") > 0) {
+            std::cout << optiuni.help() << "\n";
+            std::exit(EXIT_SUCCESS);
+        }
+        return argumente;
+    } catch (const cxxopts::exceptions::exception& e) {
+        throw CommandError(e.what());
+    }
+}
+
 int main(int argc, char* argv[]) {
     try {
+        const cxxopts::ParseResult argumente = citesteArgumente(argc, argv);
+
         std::string folder;
-        if (argc > 1) {
-            folder = argv[1];
-            argv[1] = nullptr;
+        if (argumente.count("folder") > 0) {
+            folder = argumente["folder"].as<std::string>();
         } else if (!citesteLinie("folder cu documente: ", folder)) {
             return EXIT_FAILURE;
         }
@@ -521,7 +546,11 @@ int main(int argc, char* argv[]) {
         }
 
         const std::string numeConfig = "config.json";
-        Config setari((fs::path(folder) / numeConfig).string());
+        std::string caleConfig = (fs::path(folder) / numeConfig).string();
+        if (argumente.count("config") > 0) {
+            caleConfig = argumente["config"].as<std::string>();
+        }
+        Config setari(caleConfig);
 
         std::vector<std::string> cai;
         for (const auto& intrare : fs::directory_iterator(folder)) {
@@ -533,9 +562,8 @@ int main(int argc, char* argv[]) {
 
         const std::string delimitatori = construiesteDelimitatori();
         std::vector<std::string> stopWords;
-        if (argc > 2) {
-            stopWords = citesteStopWordsDinFisier(argv[2]);
-            argv[2] = nullptr;
+        if (argumente.count("stopwords") > 0) {
+            stopWords = citesteStopWordsDinFisier(argumente["stopwords"].as<std::string>());
         } else {
             stopWords = detecteazaStopWords(cai, delimitatori, setari.getStopWordThreshold());
         }
@@ -546,6 +574,9 @@ int main(int argc, char* argv[]) {
         InvIndex idx(tok);
         const std::vector<std::unique_ptr<Scorer>> scorere = construiesteScorere(setari);
         Ranker ranker(*scorere.front());
+        if (argumente.count("scorer") > 0) {
+            ranker = Ranker(gasesteScorer(scorere, argumente["scorer"].as<std::string>()));
+        }
         for (const auto& cale : cai) {
             try {
                 idx.addDoc(Document::fromFile(static_cast<int>(idx.getDocCount()), cale));
