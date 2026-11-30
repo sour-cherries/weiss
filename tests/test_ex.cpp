@@ -12,6 +12,7 @@
 #include "index.h"
 #include "ranker.h"
 #include "exceptions.h"
+#include "config.h"
 
 int main() {
     Document d1(1, "Curs POO", "assets/doc1.txt", "Programare orientata pe obiecte in C++.\nLinia doi cu programare.");
@@ -202,6 +203,48 @@ int main() {
     std::ostringstream ossIdx;
     ossIdx << idx;
     assert(!ossIdx.str().empty());
+
+    {
+        std::ofstream out("temp_config.json");
+        out << R"({"typo": 1, "raza": 20, "pozitii": 3, "culori": false, "pragStopWords": 0.05,
+                  "latimeBara": 30, "topTermeni": 4, "lungimeMostra": 50, "fereastraDemo": 8,
+                  "distantaDemo": 4, "distantaFraza": 1, "fereastraDensitate": 6, "extensieDocumente": ".txt"})";
+    }
+    Config config("temp_config.json");
+    assert(config.getMaxTypo() == 1 && config.getRadius() == 20 && !config.useColors());
+    assert(config.getDensityWindow() == 6);
+    assert(config.isDocument("assets/jwt.txt") && !config.isDocument("assets/config.json"));
+    config.set("typo", 3);
+    assert(config.getMaxTypo() == 3);
+
+    bool unknownSetting = false;
+    try {
+        config.set("nimic", 1);
+    } catch (const CommandError&) {
+        unknownSetting = true;
+    }
+    assert(unknownSetting);
+
+    {
+        std::ofstream out("temp_config.json");
+        out << R"({"typo": -1})";
+    }
+    bool badValue = false;
+    try {
+        Config badConfig("temp_config.json");
+    } catch (const DataError&) {
+        badValue = true;
+    }
+    assert(badValue);
+    std::remove("temp_config.json");
+
+    bool missingFile = false;
+    try {
+        Config missing("nu_exista.json");
+    } catch (const FileError&) {
+        missingFile = true;
+    }
+    assert(missingFile);
 
     return 0;
 }

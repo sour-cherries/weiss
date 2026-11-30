@@ -76,6 +76,7 @@ target_sources(${MAIN_LIBRARY_NAME}
         src/scorer.cpp
         src/exceptions.cpp
         src/ranker.cpp
+        src/config.cpp
 )
 
 # NOTE: Add all defined targets (e.g. executables, libraries, etc. )

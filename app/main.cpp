@@ -4,6 +4,7 @@
 #include "index.h"
 #include "exceptions.h"
 #include "ranker.h"
+#include "config.h"
 
 #include <algorithm>
 #include <cctype>
@@ -24,21 +25,6 @@
 
 
 namespace fs = std::filesystem;
-
-struct Setari {
-    int maxTypo = 2;
-    std::size_t raza = 30;
-    std::size_t maxPozitii = 5;
-    double pragStopWords = 0.01;
-    bool culori = true;
-    std::size_t latimeBara = 40;
-    std::size_t topTermeni = 5;
-    std::size_t lungimeMostra = 100;
-    int fereastraDemo = 10;
-    int distantaDemo = 5;
-    int distantaFraza = 1;
-    int fereastraDensitate = 10;
-};
 
 std::vector<std::string> imparteCuvinte(const std::string& line) {
     std::vector<std::string> cuvinte;
@@ -127,13 +113,13 @@ void afiseazaCuvinte(const std::string& eticheta, const std::vector<std::string>
     std::cout << eticheta << " (" << cuvinte.size() << "): " << Tokenizer::joinTokens(cuvinte, ", ") << "\n";
 }
 
-std::vector<std::unique_ptr<Scorer>> construiesteScorere(const Setari& s) {
+std::vector<std::unique_ptr<Scorer>> construiesteScorere(const Config& s) {
     std::vector<std::unique_ptr<Scorer>> scorere;
     scorere.push_back(std::make_unique<BM25Scorer>());
     scorere.push_back(std::make_unique<TfIdfScorer>());
     scorere.push_back(std::make_unique<FrequencyScorer>());
     scorere.push_back(std::make_unique<PositionScorer>());
-    scorere.push_back(std::make_unique<DensityScorer>(s.fereastraDensitate));
+    scorere.push_back(std::make_unique<DensityScorer>(s.getDensityWindow()));
     return scorere;
 }
 
@@ -265,7 +251,7 @@ std::string construiesteContext(const std::string& text, const Aparitie& a, std:
 }
 
 void afiseazaRezultat(const InvIndex& idx, const Tokenizer& tok, const std::string& delimitatori,
-                      int docID, double scor, const std::vector<std::string>& termeni, const Setari& s) {
+                      int docID, double scor, const std::vector<std::string>& termeni, const Config& s) {
     const Document* doc = idx.findDocById(docID);
     if (doc == nullptr) {
         return;
@@ -280,14 +266,14 @@ void afiseazaRezultat(const InvIndex& idx, const Tokenizer& tok, const std::stri
             continue;
         }
         std::cout << "  " << termen << " - " << aparitii.size() << " aparitii\n";
-        std::cout << "    " << construiesteBara(aparitii, total, s.latimeBara) << "\n";
+        std::cout << "    " << construiesteBara(aparitii, total, s.getBarWidth()) << "\n";
 
-        std::size_t limita = std::min(aparitii.size(), s.maxPozitii);
+        std::size_t limita = std::min(aparitii.size(), s.getMaxPositions());
         for (std::size_t i = 0; i < limita; ++i) {
             const Aparitie& a = aparitii[i];
             std::cout << "    linia " << a.linie << ", col " << a.coloana
                       << ", cuvantul " << a.cuvant + 1 << ":  "
-                      << construiesteContext(doc->getContent(), a, s.raza, s.culori) << "\n";
+                      << construiesteContext(doc->getContent(), a, s.getRadius(), s.useColors()) << "\n";
         }
         if (aparitii.size() > limita) {
             std::cout << "    ... +" << aparitii.size() - limita << " altele (:set pozitii <n>)\n";
@@ -297,14 +283,14 @@ void afiseazaRezultat(const InvIndex& idx, const Tokenizer& tok, const std::stri
 }
 
 void cautaSiAfiseaza(const InvIndex& idx, const Tokenizer& tok, const std::string& delimitatori,
-                     const std::string& interogare, const Setari& s, const Ranker& ranker) {
+                     const std::string& interogare, const Config& s, const Ranker& ranker) {
     const Query query = idx.parseQuery(interogare);
     if (query.hasOperators()) {
         std::cout << "Interpretare: " << query << "\n";
     }
 
     std::vector<std::string> folosite;
-    std::vector<int> gasite = query.evaluate(idx, s.maxTypo, folosite);
+    std::vector<int> gasite = query.evaluate(idx, s.getMaxTypo(), folosite);
 
     if (folosite.empty()) {
         std::cout << "Niciun termen valid in interogare (poate sunt doar stop words).\n";
@@ -356,18 +342,18 @@ void comparaScorere(const InvIndex& idx, const std::vector<std::unique_ptr<Score
     }
 }
 
-void afiseazaStatistici(const InvIndex& idx, const Setari& s) {
+void afiseazaStatistici(const InvIndex& idx, const Config& s) {
     std::cout << idx.getIndexSummary() << "\n";
     std::cout << "Scoruri calculate pana acum: " << Scorer::getComputedScores() << "\n";
     for (const auto& doc : idx.getDocuments()) {
         std::cout << "doc " << doc.getId() << " [" << doc.getTitle() << "]: "
                   << idx.getDocUniqueTerms(doc.getId()) << " termeni unici, "
                   << idx.getDocTotalWords(doc.getId()) << " cuvinte, top: "
-                  << Tokenizer::joinTokens(idx.getTopTermsInDoc(doc.getId(), s.topTermeni), ", ") << "\n";
+                  << Tokenizer::joinTokens(idx.getTopTermsInDoc(doc.getId(), s.getTopTerms()), ", ") << "\n";
     }
 }
 
-void ruleazaDemo(const InvIndex& idx, const Tokenizer& tok, const Setari& s,
+void ruleazaDemo(const InvIndex& idx, const Tokenizer& tok, const Config& s,
                  const std::vector<std::unique_ptr<Scorer>>& scorere, const Ranker& ranker) {
     // avem nevoie de doi termeni ca sa comparam doua Entry-uri intre ele
     const std::size_t termeniDemo = 2;
@@ -388,10 +374,10 @@ void ruleazaDemo(const InvIndex& idx, const Tokenizer& tok, const Setari& s,
     const std::string& t1 = top.front();
     const std::string& t2 = top.back();
     std::cout << "'" << t1 << "': " << copie.countOccurrences(t1) << " aparitii, linia "
-              << copie.getLineOf(t1) << ", snippet: " << copie.getSnippet(t1, s.raza) << "\n\n";
+              << copie.getLineOf(t1) << ", snippet: " << copie.getSnippet(t1, s.getRadius()) << "\n\n";
 
     std::cout << "~~ Tokenizer ~~\n" << tok << "\n"
-              << tok.analyzeSample(copie.getContent().substr(0, s.lungimeMostra), " ") << "\n"
+              << tok.analyzeSample(copie.getContent().substr(0, s.getSampleLength()), " ") << "\n"
               << "'" << t1 << "' stop word? " << tok.isStopWord(t1) << "\n\n";
 
     Entry a = construiesteEntry(primul.getId(), pozitiiTermen(tok, primul.getContent(), t1));
@@ -404,11 +390,11 @@ void ruleazaDemo(const InvIndex& idx, const Tokenizer& tok, const Setari& s,
     std::cout << "docID=" << a.getDocID() << " freq=" << a.getFreq() << " prima poz=" << a.getFirstPos()
               << " nr pozitii=" << a.getPos().size() << "\n";
     std::cout << "A are pozitia primei pozitii din B? " << a.hasPos(b.getFirstPos()) << "\n";
-    std::cout << "inceputuri de fraza A->B: " << a.getPhraseStarts(b, s.distantaFraza).size() << "\n";
-    std::cout << "A urmat de B in " << s.distantaDemo << " cuvinte? " << a.isFollowedBy(b, s.distantaDemo) << "\n";
+    std::cout << "inceputuri de fraza A->B: " << a.getPhraseStarts(b, s.getPhraseDistance()).size() << "\n";
+    std::cout << "A urmat de B in " << s.getDemoDistance() << " cuvinte? " << a.isFollowedBy(b, s.getDemoDistance()) << "\n";
     std::cout << "distanta minima A-B: " << a.getMinDistTo(b) << "\n";
-    std::cout << "cea mai densa fereastra (" << s.fereastraDemo << ") A incepe la: "
-              << a.getBestWindowStart(s.fereastraDemo) << "\n";
+    std::cout << "cea mai densa fereastra (" << s.getDemoWindow() << ") A incepe la: "
+              << a.getBestWindowStart(s.getDemoWindow()) << "\n";
     std::cout << "densitate relativa A: " << a.getRelativeDensity(total)
               << " | BM25 A: " << a.getBM25(idf, total, avgLen) << "\n";
     ScoreContext ctx(static_cast<int>(idx.getDocCount()), idx.getTermDocFreq(t1), total, avgLen);
@@ -436,7 +422,7 @@ void afiseazaIstoric(const std::vector<std::string>& istoric) {
     }
 }
 
-void proceseazaComanda(const std::string& linie, const InvIndex& idx, const Tokenizer& tok, Setari& s,
+void proceseazaComanda(const std::string& linie, const InvIndex& idx, const Tokenizer& tok, Config& s,
                        const std::vector<std::unique_ptr<Scorer>>& scorere, Ranker& ranker,
                        const std::string& delimitatori, const std::vector<std::string>& istoric) {
     std::vector<std::string> arg = imparteCuvinte(linie);
@@ -463,11 +449,11 @@ void proceseazaComanda(const std::string& linie, const InvIndex& idx, const Toke
         std::cout << "Folosit acum: " << ranker << "\n";
     } else if (cmd == ":compare" && arg.size() >= 2) {
         std::vector<std::string> cuvinte(arg.begin() + 1, arg.end());
-        comparaScorere(idx, scorere, Tokenizer::joinTokens(cuvinte, " "), s.maxTypo);
+        comparaScorere(idx, scorere, Tokenizer::joinTokens(cuvinte, " "), s.getMaxTypo());
     } else if (cmd == ":complete" && arg.size() >= 2) {
         afiseazaCuvinte("autocomplete '" + arg[1] + "'", idx.autocomplete(arg[1]));
     } else if (cmd == ":phrase" && arg.size() >= 3) {
-        afiseazaIds(idx, "fraza '" + arg[1] + " " + arg[2] + "'", idx.searchPhrase(arg[1], arg[2], s.distantaFraza));
+        afiseazaIds(idx, "fraza '" + arg[1] + " " + arg[2] + "'", idx.searchPhrase(arg[1], arg[2], s.getPhraseDistance()));
     } else if (cmd == ":near" && arg.size() >= 4) {
         afiseazaIds(idx, "proximitate", idx.searchProximity(arg[1], arg[2], citesteNumar(arg[3])));
     } else if (cmd == ":set" && arg.size() >= 3 && arg[1] == "scorer") {
@@ -477,19 +463,8 @@ void proceseazaComanda(const std::string& linie, const InvIndex& idx, const Toke
         ranker.setFrequencyLimit(citesteNumar(arg[2]));
         std::cout << "ok: " << ranker << "\n";
     } else if (cmd == ":set" && arg.size() >= 3) {
-        int valoare = citesteNumar(arg[2]);
-        if (arg[1] == "typo") {
-            s.maxTypo = valoare;
-        } else if (arg[1] == "raza") {
-            s.raza = static_cast<std::size_t>(valoare);
-        } else if (arg[1] == "pozitii") {
-            s.maxPozitii = static_cast<std::size_t>(valoare);
-        } else if (arg[1] == "culori") {
-            s.culori = (valoare != 0);
-        } else {
-            throw CommandError("setare necunoscuta: " + arg[1]);
-        }
-        std::cout << "ok: typo=" << s.maxTypo << " raza=" << s.raza << " pozitii=" << s.maxPozitii << "\n";
+        s.set(arg[1], citesteNumar(arg[2]));
+        std::cout << "ok: " << s << "\n";
     } else {
         throw CommandError("comanda necunoscuta sau argumente lipsa");
     }
@@ -533,8 +508,6 @@ std::vector<std::string> citesteStopWordsDinFisier(const std::string& cale) {
 
 int main(int argc, char* argv[]) {
     try {
-        Setari setari;
-
         std::string folder;
         if (argc > 1) {
             folder = argv[1];
@@ -547,9 +520,12 @@ int main(int argc, char* argv[]) {
             throw FileError("nu exista folderul " + folder);
         }
 
+        const std::string numeConfig = "config.json";
+        Config setari((fs::path(folder) / numeConfig).string());
+
         std::vector<std::string> cai;
         for (const auto& intrare : fs::directory_iterator(folder)) {
-            if (intrare.is_regular_file()) {
+            if (intrare.is_regular_file() && setari.isDocument(intrare.path().string())) {
                 cai.push_back(intrare.path().string());
             }
         }
@@ -561,7 +537,7 @@ int main(int argc, char* argv[]) {
             stopWords = citesteStopWordsDinFisier(argv[2]);
             argv[2] = nullptr;
         } else {
-            stopWords = detecteazaStopWords(cai, delimitatori, setari.pragStopWords);
+            stopWords = detecteazaStopWords(cai, delimitatori, setari.getStopWordThreshold());
         }
         afiseazaCuvinte("stop words", stopWords);
 

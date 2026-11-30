@@ -1,0 +1,15 @@
+{
+  "typo": 2,
+  "raza": 30,
+  "pozitii": 5,
+  "culori": true,
+  "pragStopWords": 0.01,
+  "latimeBara": 40,
+  "topTermeni": 5,
+  "lungimeMostra": 100,
+  "fereastraDemo": 10,
+  "distantaDemo": 5,
+  "distantaFraza": 1,
+  "fereastraDensitate": 10,
+  "extensieDocumente": ".txt"
+}
