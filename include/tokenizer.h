@@ -5,6 +5,7 @@
 #ifndef OOP_TOKENIZER_H
 #define OOP_TOKENIZER_H
 
+#include <map>
 #include <string>
 #include <vector>
 #include <utility>
@@ -15,12 +16,14 @@ private:
     std::string delimiter;
     bool convTOlow;
     std::vector<std::string> stopWords;
+    std::map<char32_t, char32_t> equivalences;
 
     bool isDelimiter(char c) const;
     std::string cleanTok(const std::string& raw) const;
 
 public:
-    Tokenizer(const std::string& delimiter, bool convTOlow, const std::vector<std::string>& stopWords);
+    Tokenizer(const std::string& delimiter, bool convTOlow, const std::vector<std::string>& stopWords,
+              const std::map<std::string, std::string>& equivalences);
 
     std::vector<std::pair<std::string, int>> tokenize(const std::string& text) const;
     int countTokens(const std::string& text) const;

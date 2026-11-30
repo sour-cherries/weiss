@@ -11,5 +11,12 @@
   "distantaDemo": 5,
   "distantaFraza": 1,
   "fereastraDensitate": 10,
-  "extensieDocumente": ".txt"
+  "extensieDocumente": ".txt",
+  "echivalente": {
+    "Ă": "a", "ă": "a",
+    "Â": "a", "â": "a",
+    "Î": "i", "î": "i",
+    "Ș": "s", "ș": "s", "Ş": "s", "ş": "s",
+    "Ț": "t", "ț": "t", "Ţ": "t", "ţ": "t"
+  }
 }

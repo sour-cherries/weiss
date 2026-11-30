@@ -2,6 +2,7 @@
 #include <cmath>
 #include <cstdio>
 #include <fstream>
+#include <map>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -74,7 +75,7 @@ int main() {
     ossEntry << e1;
     assert(!ossEntry.str().empty());
 
-    Tokenizer tok(" \n\t.,;:!?-", true, {"in", "pe", "cu", "si"});
+    Tokenizer tok(" \n\t.,;:!?-", true, {"in", "pe", "cu", "si"}, {});
     auto tokens = tok.tokenize("Programare in C++, si POO!");
     assert(tokens.size() == 5);
     assert(tokens[0].first == "programare" && tokens[0].second == 0);
@@ -91,6 +92,25 @@ int main() {
     std::ostringstream ossTok;
     ossTok << tok;
     assert(!ossTok.str().empty());
+
+    const std::map<std::string, std::string> echivalente = {{"Ă", "a"}, {"ă", "a"}, {"Ț", "t"}, {"ț", "t"},
+                                                             {"Ș", "s"}, {"ș", "s"}, {"â", "a"}, {"Î", "i"}, {"î", "i"}};
+    Tokenizer tokRo(" \n\t.,;:!?-", true, {"Și"}, echivalente);
+    auto tokensRo = tokRo.tokenize("Țară ȘTEFAN Și ÎNAINTE, mâine!");
+    assert(tokensRo.size() == 5);
+    assert(tokensRo[0].first == "tara" && tokensRo[1].first == "stefan");
+    assert(tokensRo[3].first == "inainte" && tokensRo[4].first == "maine");
+    assert(tokRo.isStopWord("ȘI") && tokRo.isStopWord("si"));
+    assert(tokRo.normalizeWord("ȚARA") == tokRo.normalizeWord("țară"));
+    assert(tokRo.normalizeWord("Caf\xE9") == "caf\xE9");
+
+    bool badEquivalence = false;
+    try {
+        Tokenizer tokBad(" ", true, {}, {{"ab", "a"}});
+    } catch (const DataError&) {
+        badEquivalence = true;
+    }
+    assert(badEquivalence);
 
     InvIndex idx(tok);
     Document d2(2, "Algoritmi", "assets/doc2.txt", "Algoritmi si structuri de date in C++.");
@@ -208,11 +228,13 @@ int main() {
         std::ofstream out("temp_config.json");
         out << R"({"typo": 1, "raza": 20, "pozitii": 3, "culori": false, "pragStopWords": 0.05,
                   "latimeBara": 30, "topTermeni": 4, "lungimeMostra": 50, "fereastraDemo": 8,
-                  "distantaDemo": 4, "distantaFraza": 1, "fereastraDensitate": 6, "extensieDocumente": ".txt"})";
+                  "distantaDemo": 4, "distantaFraza": 1, "fereastraDensitate": 6, "extensieDocumente": ".txt",
+                  "echivalente": {"Ț": "t", "ț": "t"}})";
     }
     Config config("temp_config.json");
     assert(config.getMaxTypo() == 1 && config.getRadius() == 20 && !config.useColors());
     assert(config.getDensityWindow() == 6);
+    assert(config.getEquivalences().size() == 2 && config.getEquivalences().at("Ț") == "t");
     assert(config.isDocument("assets/jwt.txt") && !config.isDocument("assets/config.json"));
     config.set("typo", 3);
     assert(config.getMaxTypo() == 3);

@@ -3,12 +3,42 @@
 //
 
 #include "tokenizer.h"
+#include "exceptions.h"
+
+#include <utf8.h>
 
 #include <algorithm>
 #include <cctype>
 
-Tokenizer::Tokenizer(const std::string& delimiter_, bool convTOlow_, const std::vector<std::string>& stopWords_)
+namespace {
+
+char32_t singleLetter(const std::string& text) {
+    if (!utf8::is_valid(text)) {
+        throw DataError("echivalenta invalida, nu e UTF-8: " + text);
+    }
+    const std::u32string letters = utf8::utf8to32(text);
+    if (letters.size() != 1) {
+        throw DataError("o echivalenta trebuie sa aiba o singura litera, nu '" + text + "'");
+    }
+    return letters.front();
+}
+
+std::string lowerBytes(const std::string& raw) {
+    std::string result = raw;
+    for (char& ch : result) {
+        ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    }
+    return result;
+}
+
+}
+
+Tokenizer::Tokenizer(const std::string& delimiter_, bool convTOlow_, const std::vector<std::string>& stopWords_,
+                     const std::map<std::string, std::string>& equivalences_)
     : delimiter(delimiter_), convTOlow(convTOlow_) {
+    for (const auto& pair : equivalences_) {
+        equivalences[singleLetter(pair.first)] = singleLetter(pair.second);
+    }
     for (const auto& w : stopWords_) {
         stopWords.push_back(cleanTok(w));
     }
@@ -22,11 +52,20 @@ std::string Tokenizer::cleanTok(const std::string& raw) const {
     if (!convTOlow) {
         return raw;
     }
-    std::string result = raw;
-    for (char& ch : result) {
-        ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    if (!utf8::is_valid(raw)) {
+        return lowerBytes(raw);
     }
-    return result;
+    const char32_t asciiMaxim = 128;
+    std::u32string letters = utf8::utf8to32(raw);
+    for (char32_t& letter : letters) {
+        const auto found = equivalences.find(letter);
+        if (found != equivalences.end()) {
+            letter = found->second;
+        } else if (letter < asciiMaxim) {
+            letter = static_cast<char32_t>(std::tolower(static_cast<int>(letter)));
+        }
+    }
+    return utf8::utf32to8(letters);
 }
 
 std::vector<std::pair<std::string, int>> Tokenizer::tokenize(const std::string& text) const {

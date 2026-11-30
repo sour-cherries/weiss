@@ -2,7 +2,6 @@
 // Created by patri on 30.11.2026.
 //
 
-
 #include "config.h"
 #include "exceptions.h"
 
@@ -10,6 +9,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <map>
 
 namespace {
 
@@ -61,6 +61,20 @@ std::string readText(const nlohmann::json& data, const std::string& key) {
     return data.at(key).get<std::string>();
 }
 
+std::map<std::string, std::string> readMap(const nlohmann::json& data, const std::string& key) {
+    if (!data.contains(key) || !data.at(key).is_object()) {
+        throw DataError("in config lipseste '" + key + "' sau nu e obiect");
+    }
+    std::map<std::string, std::string> result;
+    for (const auto& item : data.at(key).items()) {
+        if (!item.value().is_string()) {
+            throw DataError("'" + key + "' trebuie sa contina doar text, problema la " + item.key());
+        }
+        result[item.key()] = item.value().get<std::string>();
+    }
+    return result;
+}
+
 }
 
 Config::Config(const std::string& path)
@@ -81,6 +95,7 @@ Config::Config(const std::string& path)
     phraseDistance = readInt(data, "distantaFraza", 1);
     densityWindow = readInt(data, "fereastraDensitate", 1);
     documentExtension = readText(data, "extensieDocumente");
+    equivalences = readMap(data, "echivalente");
 }
 
 void Config::set(const std::string& name, int value) {
@@ -146,6 +161,10 @@ int Config::getPhraseDistance() const {
 
 int Config::getDensityWindow() const {
     return densityWindow;
+}
+
+const std::map<std::string, std::string>& Config::getEquivalences() const {
+    return equivalences;
 }
 
 bool Config::isDocument(const std::string& path) const {

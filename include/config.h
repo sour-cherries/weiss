@@ -7,6 +7,7 @@
 
 #include <cstddef>
 #include <iostream>
+#include <map>
 #include <string>
 
 class Config {
@@ -24,6 +25,7 @@ private:
     int phraseDistance;
     int densityWindow;
     std::string documentExtension;
+    std::map<std::string, std::string> equivalences;
 
 public:
     explicit Config(const std::string& path);
@@ -42,6 +44,7 @@ public:
     int getDemoDistance() const;
     int getPhraseDistance() const;
     int getDensityWindow() const;
+    const std::map<std::string, std::string>& getEquivalences() const;
     bool isDocument(const std::string& path) const;
 
     friend std::ostream& operator<<(std::ostream& os, const Config& config);

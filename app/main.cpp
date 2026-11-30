@@ -471,9 +471,9 @@ void proceseazaComanda(const std::string& linie, const InvIndex& idx, const Toke
     }
 }
 
-std::vector<std::string> detecteazaStopWords(const std::vector<std::string>& cai,
-                                             const std::string& delimitatori, double prag) {
-    Tokenizer faraStop(delimitatori, true, {});
+std::vector<std::string> detecteazaStopWords(const std::vector<std::string>& cai, const std::string& delimitatori,
+                                             double prag, const std::map<std::string, std::string>& echivalente) {
+    Tokenizer faraStop(delimitatori, true, {}, echivalente);
     std::map<std::string, int> frecvente;
     int total = 0;
 
@@ -565,11 +565,11 @@ int main(int argc, char* argv[]) {
         if (argumente.count("stopwords") > 0) {
             stopWords = citesteStopWordsDinFisier(argumente["stopwords"].as<std::string>());
         } else {
-            stopWords = detecteazaStopWords(cai, delimitatori, setari.getStopWordThreshold());
+            stopWords = detecteazaStopWords(cai, delimitatori, setari.getStopWordThreshold(), setari.getEquivalences());
         }
         afiseazaCuvinte("stop words", stopWords);
 
-        Tokenizer tok(delimitatori, true, stopWords);
+        Tokenizer tok(delimitatori, true, stopWords, setari.getEquivalences());
 
         InvIndex idx(tok);
         const std::vector<std::unique_ptr<Scorer>> scorere = construiesteScorere(setari);
