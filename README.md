@@ -17,6 +17,7 @@ __        __ _____ ___ ____  ____
 
 Weiss e un motor de căutare în documente text, scris în C++ pentru cursul de OOP. Îi dai un folder cu fișiere, le indexează, iar tu cauți cuvinte, fraze sau combinații cu `and` / `or` / `not` și paranteze. Greșelile de scriere se corectează automat, iar rezultatele sunt ordonate după relevanță.
 
+Structura proiectului e din template (de asta are CMake, AGENTS.md, GitHub Actions și licența AGPL).
 
 Încă nu are interfață în terminal, doar linie de comandă, iar indexul se face de la zero la fiecare pornire.
 
@@ -32,6 +33,10 @@ cmake --build build --config Debug --parallel 6
 
 Fără `< tastatura.txt` poți scrie căutările tu. Pentru teste: `ctest --test-dir build -C Debug --output-on-failure`.
 
+După folder poți da și un fișier cu stop words, altfel le găsește programul singur. Cu `--scorer <nume>` alegi formula de scor de la început, cu `--config <fisier>` folosești alt fișier de setări, iar `--help` arată toate opțiunile.
+
+Setările (câte greșeli tolerează, câte apariții arată, culorile și așa mai departe) sunt în `config.json`, în folderul cu documente.
+
 ## Exemple
 
 ```
@@ -46,6 +51,8 @@ cauta> algoritm                  <- greseala, se corecteaza singur
 `and` și `not` se aplică înaintea lui `or`, ca înmulțirea înaintea adunării: `a or b and c` înseamnă `a or (b and c)`. Două cuvinte fără nimic între ele înseamnă `or`. Când cauți ceva cu operatori, programul îți arată și cum a înțeles căutarea.
 
 Între ghilimele cuvintele trebuie să fie unul după altul, în ordinea asta (stop words-urile din frază sunt sărite, dar contează ca loc). Cu `*` se iau cele mai dese 20 de cuvinte care încep așa.
+
+Diacriticele nu contează la căutare: `țară`, `Țara` și `tara` dau aceleași rezultate.
 
 ## Comenzi
 
@@ -63,6 +70,10 @@ cauta> algoritm                  <- greseala, se corecteaza singur
 - `:history` căutările de până acum
 - `:again <nr>` repetă o căutare din istoric
 - `:quit` ieșire
+
+## Biblioteci externe
+
+Am folosit trei biblioteci făcute de alții, toate doar cu headere, puse în `ext/`. [nlohmann/json](https://github.com/nlohmann/json) (`nlohmann/json.hpp`) citește fișierul de setări, [cxxopts](https://github.com/jarro2783/cxxopts) (`cxxopts.hpp`) se ocupă de argumentele din linia de comandă, iar [utfcpp](https://github.com/nemtrif/utfcpp) (`utf8.h`) m-a ajutat să merg pe litere, nu pe octeți, ca să meargă diacriticele.
 
 ## Resurse
 
