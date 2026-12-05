@@ -73,11 +73,15 @@ Diacriticele nu contează la căutare: `țară`, `Țara` și `tara` dau aceleaș
 
 ## Biblioteci externe
 
-Am folosit trei biblioteci făcute de alții, toate doar cu headere, puse în `ext/`. [nlohmann/json](https://github.com/nlohmann/json) (`nlohmann/json.hpp`) citește fișierul de setări, [cxxopts](https://github.com/jarro2783/cxxopts) (`cxxopts.hpp`) se ocupă de argumentele din linia de comandă, iar [utfcpp](https://github.com/nemtrif/utfcpp) (`utf8.h`) m-a ajutat să merg pe litere, nu pe octeți, ca să meargă diacriticele.
+Am folosit trei biblioteci făcute de alții, toate doar cu headere, puse în `ext/`:
+
+- nlohmann/json.hpp ([nlohmann/json](https://github.com/nlohmann/json)) citește fișierul de setări
+- cxxopts.hpp ([cxxopts](https://github.com/jarro2783/cxxopts)) se ocupă de argumentele din linia de comandă
+- utf8.h ([utfcpp](https://github.com/nemtrif/utfcpp)) m-a ajutat să merg pe litere, nu pe octeți, ca să meargă diacriticele
 
 ## Resurse
 
-- [Introduction to Information Retrieval](https://nlp.stanford.edu/IR-book/): indexul inversat, tf-idf și căutarea de fraze cu pozițiile cuvintelor
+- [Introduction to Information Retrieval](https://nlp.stanford.edu/IR-book/html/htmledition/irbook.html): indexul inversat, tf-idf și căutarea de fraze cu pozițiile cuvintelor
 - [Okapi BM25](https://en.wikipedia.org/wiki/Okapi_BM25): formula de scor din `Entry::getBM25`
 - [Levenshtein distance](https://en.wikipedia.org/wiki/Levenshtein_distance): corectarea greșelilor, în `src/index.cpp`
 - [Shunting yard algorithm](https://en.wikipedia.org/wiki/Shunting_yard_algorithm): cum transform căutarea cu paranteze în ordinea de calcul, în clasa `Query`
