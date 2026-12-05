@@ -17,8 +17,6 @@ __        __ _____ ___ ____  ____
 
 Weiss e un motor de căutare în documente text, scris în C++ pentru cursul de OOP. Îi dai un folder cu fișiere, le indexează, iar tu cauți cuvinte, fraze sau combinații cu `and` / `or` / `not` și paranteze. Greșelile de scriere se corectează automat, iar rezultatele sunt ordonate după relevanță.
 
-Structura proiectului e din template (de asta are CMake, AGENTS.md, GitHub Actions și licența AGPL).
-
 Încă nu are interfață în terminal, doar linie de comandă, iar indexul se face de la zero la fiecare pornire.
 
 ## Build și rulare
@@ -63,7 +61,7 @@ Diacriticele nu contează la căutare: `țară`, `Țara` și `tara` dau aceleaș
 - `:complete <prefix>` completează un prefix cu cuvinte din index
 - `:phrase <w1> <w2>` w1 urmat direct de w2
 - `:near <w1> <w2> <n>` w1 și w2 la cel mult n cuvinte distanță
-- `:scorers` formulele de scor (`bm25`, `tfidf`, `freq`, `pozitie`, `densitate`)
+- `:scorers` formulele de scor (`bm25`, `tfidf`, `freq`, `pozitie`, `densitate`, `acoperire`)
 - `:set scorer <nume>` schimbă formula de scor
 - `:compare <cuvinte>` compară clasamentul făcut de toate formulele
 - `:set typo|raza|pozitii|culori|limita <valoare>` schimbă setările

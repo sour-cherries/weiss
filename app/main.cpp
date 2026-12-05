@@ -121,6 +121,7 @@ std::vector<std::unique_ptr<Scorer>> construiesteScorere(const Config& s) {
     scorere.push_back(std::make_unique<FrequencyScorer>());
     scorere.push_back(std::make_unique<PositionScorer>());
     scorere.push_back(std::make_unique<DensityScorer>(s.getDensityWindow()));
+    scorere.push_back(std::make_unique<CoverageScorer>());
     return scorere;
 }
 
@@ -356,7 +357,6 @@ void afiseazaStatistici(const InvIndex& idx, const Config& s) {
 
 void ruleazaDemo(const InvIndex& idx, const Tokenizer& tok, const Config& s,
                  const std::vector<std::unique_ptr<Scorer>>& scorere, const Ranker& ranker) {
-    // avem nevoie de doi termeni ca sa comparam doua Entry-uri intre ele
     const std::size_t termeniDemo = 2;
 
     const Document& primul = idx.getDocuments().front();

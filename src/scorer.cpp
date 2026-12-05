@@ -1,10 +1,7 @@
-//
-// Created by patri on 24.11.2026.
-//
-
 #include "scorer.h"
 #include "exceptions.h"
 
+#include <algorithm>
 #include <cmath>
 
 ScoreContext::ScoreContext(int totalDocs_, int docsWithTerm_, int docLen_, double avgDocLen_)
@@ -169,4 +166,26 @@ void DensityScorer::printDetails(std::ostream& os) const {
 
 std::unique_ptr<Scorer> DensityScorer::clone() const {
     return std::make_unique<DensityScorer>(*this);
+}
+
+CoverageScorer::CoverageScorer()
+    : Scorer("acoperire") {
+}
+
+double CoverageScorer::computeScore(const Entry& entry, const ScoreContext& ctx) const {
+    const std::vector<int>& pozitii = entry.getPos();
+    if (pozitii.empty()) {
+        return 0.0;
+    }
+    double idf = std::log1p(static_cast<double>(ctx.totalDocs) / ctx.docsWithTerm);
+    double intindere = static_cast<double>(pozitii.back() - pozitii.front() + 1) / ctx.docLen;
+    return idf * std::min(intindere, 1.0);
+}
+
+void CoverageScorer::printDetails(std::ostream& os) const {
+    os << "cat din document e intre prima si ultima aparitie, inmultit cu raritatea";
+}
+
+std::unique_ptr<Scorer> CoverageScorer::clone() const {
+    return std::make_unique<CoverageScorer>(*this);
 }

@@ -106,4 +106,15 @@ public:
     std::unique_ptr<Scorer> clone() const override;
 };
 
+class CoverageScorer : public Scorer {
+private:
+    double computeScore(const Entry& entry, const ScoreContext& ctx) const override;
+    void printDetails(std::ostream& os) const override;
+
+public:
+    CoverageScorer();
+
+    std::unique_ptr<Scorer> clone() const override;
+};
+
 #endif //OOP_SCORER_H
