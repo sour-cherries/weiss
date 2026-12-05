@@ -1,3 +1,7 @@
+//
+// Created by patri on 24.11.2026.
+//
+
 #include "scorer.h"
 #include "exceptions.h"
 
@@ -148,6 +152,7 @@ double DensityScorer::computeScore(const Entry& entry, const ScoreContext& ctx) 
         return 0.0;
     }
 
+    // numaram cate aparitii intra in cea mai densa fereastra
     int inFereastra = 0;
     for (int p : entry.getPos()) {
         if (p >= start && p < start + window) {
@@ -188,4 +193,22 @@ void CoverageScorer::printDetails(std::ostream& os) const {
 
 std::unique_ptr<Scorer> CoverageScorer::clone() const {
     return std::make_unique<CoverageScorer>(*this);
+}
+
+ShortDocScorer::ShortDocScorer()
+    : Scorer("scurt") {
+}
+
+double ShortDocScorer::computeScore(const Entry& entry, const ScoreContext& ctx) const {
+    double idf = std::log1p(static_cast<double>(ctx.totalDocs) / ctx.docsWithTerm);
+    double scurtime = ctx.avgDocLen / (ctx.avgDocLen + ctx.docLen);
+    return idf * entry.getFreq() * scurtime;
+}
+
+void ShortDocScorer::printDetails(std::ostream& os) const {
+    os << "aparitiile inmultite cu raritatea, dar documentele scurte sunt avantajate";
+}
+
+std::unique_ptr<Scorer> ShortDocScorer::clone() const {
+    return std::make_unique<ShortDocScorer>(*this);
 }

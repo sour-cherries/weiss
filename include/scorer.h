@@ -117,4 +117,15 @@ public:
     std::unique_ptr<Scorer> clone() const override;
 };
 
+class ShortDocScorer : public Scorer {
+private:
+    double computeScore(const Entry& entry, const ScoreContext& ctx) const override;
+    void printDetails(std::ostream& os) const override;
+
+public:
+    ShortDocScorer();
+
+    std::unique_ptr<Scorer> clone() const override;
+};
+
 #endif //OOP_SCORER_H

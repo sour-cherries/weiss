@@ -122,6 +122,7 @@ std::vector<std::unique_ptr<Scorer>> construiesteScorere(const Config& s) {
     scorere.push_back(std::make_unique<PositionScorer>());
     scorere.push_back(std::make_unique<DensityScorer>(s.getDensityWindow()));
     scorere.push_back(std::make_unique<CoverageScorer>());
+    scorere.push_back(std::make_unique<ShortDocScorer>());
     return scorere;
 }
 
