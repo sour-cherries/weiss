@@ -71,15 +71,15 @@ Diacriticele nu contează la căutare: `țară`, `Țara` și `tara` dau aceleaș
 - `:again <nr>` repetă o căutare din istoric
 - `:quit` ieșire
 
-## Biblioteci externe
-
-Am folosit trei biblioteci făcute de alții, toate doar cu headere, puse în `ext/`:
-
-- nlohmann/json.hpp ([nlohmann/json](https://github.com/nlohmann/json)) citește fișierul de setări
-- cxxopts.hpp ([cxxopts](https://github.com/jarro2783/cxxopts)) se ocupă de argumentele din linia de comandă
-- utf8.h ([utfcpp](https://github.com/nemtrif/utfcpp)) m-a ajutat să merg pe litere, nu pe octeți, ca să meargă diacriticele
-
 ## Resurse
+
+Bibliotecile din `ext/` (doar headere, luate de la versiunile de mai jos):
+
+- [nlohmann/json.hpp v3.12.0](https://github.com/nlohmann/json/blob/v3.12.0/single_include/nlohmann/json.hpp): citește fișierul de setări
+- [cxxopts.hpp v3.2.0](https://github.com/jarro2783/cxxopts/blob/v3.2.0/include/cxxopts.hpp): argumentele din linia de comandă
+- [utf8.h v4.0.5](https://github.com/nemtrif/utfcpp/blob/v4.0.5/source/utf8.h): m-a ajutat să merg pe litere, nu pe octeți, ca să meargă diacriticele
+
+Restul:
 
 - [Introduction to Information Retrieval](https://www.cis.lmu.de/publications/introduction-to-information-retrieval.html): indexul inversat, tf-idf și căutarea de fraze cu pozițiile cuvintelor
 - [Okapi BM25](https://en.wikipedia.org/wiki/Okapi_BM25): formula de scor din `Entry::getBM25`
