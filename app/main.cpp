@@ -484,7 +484,8 @@ std::vector<std::string> detecteazaStopWords(const std::vector<std::string>& cai
                 frecvente[p.first]++;
                 total++;
             }
-        } catch (const FileError&) {
+        } catch (const FileError& e) {
+            std::cerr << "Stop words: fisier sarit: " << e.what() << "\n";
         }
     }
 
