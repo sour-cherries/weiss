@@ -77,7 +77,8 @@ int main() {
     assert(bm25.score(e1, scurt) > bm25.score(e1, mediu));
     assert(bm25.score(e1, mediu) > bm25.score(e1, lung));
     assert(std::abs(tfidf.score(e1, mediu) - 0.164791843) < 1e-6);
-    assert(bm25.score(e1, ScoreContext(4, 2, 0, 20.0)) == 0.0);
+    ScoreContext gol(4, 2, 0, 20.0);
+    assert(bm25.score(e1, gol) == 0.0);
 
     std::ostringstream ossEntry;
     ossEntry << e1;
