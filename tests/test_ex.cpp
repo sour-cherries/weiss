@@ -66,10 +66,18 @@ int main() {
     auto phraseStarts = e1.getPhraseStarts(e2, 1);
     assert(phraseStarts.size() == 1 && phraseStarts[0] == 2);
     assert(e1.isFollowedBy(e2, 2));
-    assert(e1.getMinDistTo(e2) == 1);
     assert(e1.getBestWindowStart(5) >= 0);
-    assert(std::abs(e1.getRelativeDensity(30) - 0.1) < 1e-6);
-    assert(e1.getBM25(1.5, 30, 25.0) > 0.0);
+
+    BM25Scorer bm25;
+    TfIdfScorer tfidf;
+    ScoreContext mediu(4, 2, 20, 20.0);
+    ScoreContext scurt(4, 2, 10, 20.0);
+    ScoreContext lung(4, 2, 40, 20.0);
+    assert(std::abs(bm25.score(e1, mediu) - 1.726390739) < 1e-6);
+    assert(bm25.score(e1, scurt) > bm25.score(e1, mediu));
+    assert(bm25.score(e1, mediu) > bm25.score(e1, lung));
+    assert(std::abs(tfidf.score(e1, mediu) - 0.164791843) < 1e-6);
+    assert(bm25.score(e1, ScoreContext(4, 2, 0, 20.0)) == 0.0);
 
     std::ostringstream ossEntry;
     ossEntry << e1;

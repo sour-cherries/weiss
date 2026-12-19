@@ -386,7 +386,6 @@ void ruleazaDemo(const InvIndex& idx, const Tokenizer& tok, const Config& s,
     Entry b = construiesteEntry(primul.getId(), pozitiiTermen(tok, primul.getContent(), t2));
     int total = idx.getDocTotalWords(primul.getId());
     double avgLen = static_cast<double>(total);
-    double idf = std::log1p(static_cast<double>(idx.getDocCount()) / std::max(1, idx.getTermDocFreq(t1)));
 
     std::cout << "~~ Entry ('" << t1 << "' si '" << t2 << "') ~~\n" << a << "\n" << b << "\n";
     std::cout << "docID=" << a.getDocID() << " freq=" << a.getFreq() << " prima poz=" << a.getFirstPos()
@@ -394,11 +393,8 @@ void ruleazaDemo(const InvIndex& idx, const Tokenizer& tok, const Config& s,
     std::cout << "A are pozitia primei pozitii din B? " << a.hasPos(b.getFirstPos()) << "\n";
     std::cout << "inceputuri de fraza A->B: " << a.getPhraseStarts(b, s.getPhraseDistance()).size() << "\n";
     std::cout << "A urmat de B in " << s.getDemoDistance() << " cuvinte? " << a.isFollowedBy(b, s.getDemoDistance()) << "\n";
-    std::cout << "distanta minima A-B: " << a.getMinDistTo(b) << "\n";
     std::cout << "cea mai densa fereastra (" << s.getDemoWindow() << ") A incepe la: "
               << a.getBestWindowStart(s.getDemoWindow()) << "\n";
-    std::cout << "densitate relativa A: " << a.getRelativeDensity(total)
-              << " | BM25 A: " << a.getBM25(idf, total, avgLen) << "\n";
     ScoreContext ctx(static_cast<int>(idx.getDocCount()), idx.getTermDocFreq(t1), total, avgLen);
     std::cout << "\n~~ Toate scorerele ~~\n";
     for (const auto& scorer : scorere) {

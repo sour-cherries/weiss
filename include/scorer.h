@@ -48,6 +48,9 @@ public:
 
 class BM25Scorer : public Scorer {
 private:
+    static constexpr double K1 = 1.2;
+    static constexpr double B = 0.75;
+
     double computeScore(const Entry& entry, const ScoreContext& ctx) const override;
     void printDetails(std::ostream& os) const override;
 

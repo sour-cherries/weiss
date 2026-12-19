@@ -64,8 +64,13 @@ BM25Scorer::BM25Scorer()
 }
 
 double BM25Scorer::computeScore(const Entry& entry, const ScoreContext& ctx) const {
+    if (ctx.avgDocLen <= 0.0) {
+        return 0.0;
+    }
     double idf = std::log1p(static_cast<double>(ctx.totalDocs) / ctx.docsWithTerm);
-    return entry.getBM25(idf, ctx.docLen, ctx.avgDocLen);
+    double tf = static_cast<double>(entry.getFreq());
+    double norm = 1.0 - B + B * (static_cast<double>(ctx.docLen) / ctx.avgDocLen);
+    return idf * (tf * (K1 + 1.0)) / (tf + K1 * norm);
 }
 
 void BM25Scorer::printDetails(std::ostream& os) const {
@@ -82,7 +87,7 @@ TfIdfScorer::TfIdfScorer()
 
 double TfIdfScorer::computeScore(const Entry& entry, const ScoreContext& ctx) const {
     double idf = std::log1p(static_cast<double>(ctx.totalDocs) / ctx.docsWithTerm);
-    double tf = entry.getRelativeDensity(ctx.docLen);
+    double tf = static_cast<double>(entry.getFreq()) / ctx.docLen;
     return tf * idf;
 }
 
@@ -152,7 +157,6 @@ double DensityScorer::computeScore(const Entry& entry, const ScoreContext& ctx) 
         return 0.0;
     }
 
-    // numaram cate aparitii intra in cea mai densa fereastra
     int inFereastra = 0;
     for (int p : entry.getPos()) {
         if (p >= start && p < start + window) {

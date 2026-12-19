@@ -6,7 +6,6 @@
 #include "exceptions.h"
 
 #include <algorithm>
-#include <cstdlib>
 #include <string>
 
 Entry::Entry(int docID_, int firstPos)
@@ -83,27 +82,6 @@ bool Entry::isFollowedBy(const Entry& other, int maxOffset) const {
     return false;
 }
 
-int Entry::getMinDistTo(const Entry& other) const {
-    if (pos.empty() || other.pos.empty()) {
-        return -1;
-    }
-    std::size_t i = 0;
-    std::size_t j = 0;
-    int best = std::abs(pos[0] - other.pos[0]);
-    while (i < pos.size() && j < other.pos.size()) {
-        int d = std::abs(pos[i] - other.pos[j]);
-        if (d < best) {
-            best = d;
-        }
-        if (pos[i] < other.pos[j]) {
-            i++;
-        } else {
-            j++;
-        }
-    }
-    return best;
-}
-
 int Entry::getBestWindowStart(int windowSize) const {
     if (pos.empty()) {
         return -1;
@@ -130,23 +108,6 @@ int Entry::getBestWindowStart(int windowSize) const {
         }
     }
     return pos[bestIdx];
-}
-
-double Entry::getRelativeDensity(int totalDocWords) const {
-    if (totalDocWords <= 0) {
-        return 0.0;
-    }
-    return static_cast<double>(freq) / static_cast<double>(totalDocWords);
-}
-
-
-double Entry::getBM25(double idf, int docLen, double avgDocLen) const {
-    if (docLen <= 0 || avgDocLen <= 0.0) {
-        return 0.0;
-    }
-    double tf = static_cast<double>(freq);
-    double norm = 1.0 - B + B * (static_cast<double>(docLen) / avgDocLen);
-    return idf * (tf * (K1 + 1.0)) / (tf + K1 * norm);
 }
 
 std::ostream& operator<<(std::ostream& os, const Entry& entry) {

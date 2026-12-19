@@ -15,8 +15,6 @@ private:
     int freq;
     std::vector<int> pos;
 
-    static constexpr double K1 = 1.2;
-    static constexpr double B = 0.75;
     static constexpr std::size_t MAX_POZ_AFISATE = 5;
 
     std::size_t firstIndexNotBefore(int p) const;
@@ -34,11 +32,7 @@ public:
     bool hasPos(int targetPos) const;
     std::vector<int> getPhraseStarts(const Entry& next, int offset) const;
     bool isFollowedBy(const Entry& other, int maxOffset) const;
-    int getMinDistTo(const Entry& other) const;
     int getBestWindowStart(int windowSize) const;
-
-    double getRelativeDensity(int totalDocWords) const;
-    double getBM25(double idf, int docLen, double avgDocLen) const;
 
     friend std::ostream& operator<<(std::ostream& os, const Entry& entry);
 };
